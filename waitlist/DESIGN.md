@@ -75,7 +75,7 @@ Transport errors include an `outcome` field. Service write results also include
 `promoted` and `skipped`. For example, an unknown learner returns HTTP 404 with
 `{"outcome":"UNKNOWN_LEARNER","promoted":null,"skipped":[]}`. The JDK may reject
 malformed HTTP before the controller can produce JSON. See the
-[response table](README.md#contract) for the full application contract.
+[response table](../README.md#contract) for the full application contract.
 
 ### Enrollment decisions
 

@@ -1846,7 +1846,7 @@ The primary engineering objective is to maintain correct enrollment behavior, ca
 
 | Document | Description |
 |----------|-------------|
-| [README.md](README.md) | Application setup, execution and testing instructions |
+| [README.md](../README.md) | Application setup, execution and testing instructions |
 | [DESIGN.md](DESIGN.md) | Technical design specification |
 | [AI_USE_RECORD.md](AI_USE_RECORD.md) | AI prompts, contributions and review decisions |
 | [VERIFICATION.md](VERIFICATION.md) | Verification methodology and execution evidence |
