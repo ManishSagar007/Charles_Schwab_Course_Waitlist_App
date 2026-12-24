@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "Course waitlist",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. GET  Course status",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/course"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. PUT A ENROLLED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/A"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"ENROLLED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. PUT A ALREADY_ENROLLED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/A"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"ALREADY_ENROLLED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. PUT B ENROLLED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/B"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"ENROLLED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. PUT C WAITLISTED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/C"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"WAITLISTED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. PUT D WAITLISTED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/D"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"WAITLISTED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. PUT C ALREADY_WAITLISTED",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/C"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"ALREADY_WAITLISTED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. PUT X PREREQUISITE_NOT_MET",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/X"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(422));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"PREREQUISITE_NOT_MET\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. PUT Z UNKNOWN_LEARNER",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/Z"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"UNKNOWN_LEARNER\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. PUT %20 INVALID_LEARNER",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/api/enrollments/%20"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"INVALID_LEARNER\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. DELETE C NOT_ENROLLED",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/enrollments/C"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"NOT_ENROLLED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. DELETE A DROPPED",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/enrollments/A"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"DROPPED\"));",
+              "pm.test(\"Promotes C\", () => pm.expect(pm.response.json().promoted).to.eql(\"C\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. DELETE A NOT_ENROLLED",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/enrollments/A"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Outcome\", () => pm.expect(pm.response.json().outcome).to.eql(\"NOT_ENROLLED\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. GET  Course status",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/course"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"D still waits\", () => pm.expect(pm.response.json().waitlist).to.eql([\"D\"]));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
