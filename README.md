@@ -21,7 +21,7 @@ javac -version
 mvn -version
 ```
 
-### 2. How to Start the Application
+### 2. How to Start the Application(Make sure you load as maven project)
 
 #### Option 1 – Using Maven
 
@@ -29,11 +29,17 @@ Navigate to the project root directory containing `pom.xml`.
 
 Build the application and execute all automated tests.
 
+Navigate to the Waitlist folder
+
 ```bash
-mvn clean verify
+cd waitlist
 ```
 
-Once the build is successful, start the application.
+```bash
+mvn clean verify/ mvn clean install
+```
+
+Once the build is successful, start the application(WaitListApplication.Java).
 
 ```bash
 java -jar target/course-waitlist.jar
@@ -639,7 +645,7 @@ These limitations are intentional design trade-offs aligned with the bounded sco
 | Document                                   | Purpose |
 |--------------------------------------------|---------|
 | DESIGN.md                                  | Architecture, design patterns, principles and API flows |
-| [DESIGN_RATIONALE.md](DESIGN_RATIONALE.md) | Technology selection, architectural decisions, design patterns, principles, UML diagrams, data structures, complexity analysis and engineering trade-offs |
+| [DESIGN_RATIONALE.md](waitlist/DESIGN_RATIONALE.md) | Technology selection, architectural decisions, design patterns, principles, UML diagrams, data structures, complexity analysis and engineering trade-offs |
 | AI_USE_RECORD.md                           | AI prompts, contribution details and verification decisions |
 | VERIFICATION.md                            | Test execution evidence and verification methodology |
 | SECURITY.md                                | Security considerations and dependency review |
