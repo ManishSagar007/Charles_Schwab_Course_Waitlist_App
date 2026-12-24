@@ -21,7 +21,7 @@ javac -version
 mvn -version
 ```
 
-### 2. How to Start the Application
+### 2. How to Start the Application(Make sure you load as maven project)
 
 #### Option 1 – Using Maven
 
