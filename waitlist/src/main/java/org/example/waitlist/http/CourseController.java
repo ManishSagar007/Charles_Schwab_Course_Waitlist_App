@@ -3,16 +3,35 @@ package org.example.waitlist.http;
 import org.example.waitlist.service.CourseWaitlist;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
+
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 import static org.example.waitlist.http.JsonResponse.*;
 
 final class CourseController implements HttpHandler {
     private static final String COURSE = "/api/course";
     private static final String ENROLLMENTS = "/api/enrollments";
     private final CourseWaitlist course;
+    private final byte[] authorization;
 
-    CourseController(CourseWaitlist course) {
+    private final RosterController roster;
+
+    CourseController(CourseWaitlist course, String token) {
+        if (token != null && !token.matches("[A-Za-z0-9_-]{32,128}")) {
+            throw new IllegalArgumentException("Use 32-128 letters, digits, underscores or hyphens for WAITLIST_ADMIN_TOKEN");
+        }
+        this.authorization = token == null ? null :
+                ("Bearer " + token).getBytes(StandardCharsets.US_ASCII);
+        this.roster = new RosterController(course);
         this.course = course;
+    }
+
+    private boolean authorized(HttpExchange exchange) {
+        var values = exchange.getRequestHeaders().get("Authorization");
+        return authorization != null && values != null && values.size() == 1
+                && MessageDigest.isEqual(authorization, values.get(0).getBytes(StandardCharsets.UTF_8));
     }
 
     // Accept only local authorities. Browser requests must be same-origin.
@@ -29,6 +48,7 @@ final class CourseController implements HttpHandler {
         return origins == null || (origins.size() == 1
                 && origins.get(0).equalsIgnoreCase("http://" + host));
     }
+
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
@@ -48,6 +68,18 @@ final class CourseController implements HttpHandler {
             }
             String path = uri.getPath();
             String method = exchange.getRequestMethod();
+            // GET is read-only. Check credentials before reading
+            // a write payload, looking up a learner or changing course state.
+            if (!method.equals("GET") && !authorized(exchange)) {
+                exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+                error(exchange, 401, "ADMIN_TOKEN_REQUIRED");
+                return;
+            }
+
+            if (path.equals("/api/learners") || path.startsWith("/api/learners/")) {
+                roster.handle(exchange, path);
+                return;
+            }
             boolean read = COURSE.equals(path);
             if (!read && !ENROLLMENTS.equals(path) && !path.startsWith(ENROLLMENTS + "/")) {
                 error(exchange, 404, "ROUTE_NOT_FOUND");

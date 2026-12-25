@@ -117,7 +117,7 @@ public class CourseWaitlistTest {
         }
         eq(Outcome.UNKNOWN_LEARNER, c.enroll("a").outcome());
         eq(Outcome.UNKNOWN_LEARNER, c.drop("a").outcome());
-        rejects(IllegalArgumentException.class, () -> c.updatePrerequisite("Z", true));
+        eq(Outcome.UNKNOWN_LEARNER, c.updatePrerequisite("Z", true).outcome());
         rejects(IllegalArgumentException.class, () -> course(0));
         rejects(IllegalArgumentException.class, () -> new CourseWaitlist(1, null));
         rejects(IllegalArgumentException.class, () -> new CourseWaitlist(1, Map.of("", true)));
