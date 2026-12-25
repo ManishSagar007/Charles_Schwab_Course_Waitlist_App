@@ -17,15 +17,25 @@ class WaitlistApiTest {
             Map.of("A", true, "B", true, "C", true, "D", true, "X", false));
     private static final HttpClient CLIENT = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1).build();
+    private final String token = UUID.randomUUID().toString();
     private WaitlistApi api;
 
-    @BeforeEach void start() throws Exception { api = new WaitlistApi(course, 0); }
-    @AfterEach void stop() { api.close(); }
+    @BeforeEach
+    void start() throws Exception {
+        api = new WaitlistApi(course, 0, token);
+    }
+
+    @AfterEach
+    void stop() {
+        api.close();
+    }
 
     private HttpRequest request(String method, String path, String body) {
-        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + api.port() + path))
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + api.port() + path))
                 .timeout(Duration.ofSeconds(10))
-                .method(method, HttpRequest.BodyPublishers.ofString(body)).build();
+                .method(method, HttpRequest.BodyPublishers.ofString(body));
+        if (!method.equals("GET")) builder.header("Authorization", "Bearer " + token);
+        return builder.build();
     }
 
     private String check(String method, String path, String body, int status, String expected)
@@ -41,7 +51,8 @@ class WaitlistApiTest {
         return check(method, PATH + id, "", status, "\"outcome\":\"" + outcome + "\"");
     }
 
-    @Test void fillsAndPreservesFifoOnRetries() throws Exception {
+    @Test
+    void fillsAndPreservesFifoOnRetries() throws Exception {
         action("PUT", "A", 201, "ENROLLED");
         action("PUT", "A", 200, "ALREADY_ENROLLED");
         action("PUT", "B", 201, "WAITLISTED");
@@ -57,7 +68,8 @@ class WaitlistApiTest {
         assertEquals(new Snapshot(1, Set.of("B"), List.of("C")), course.snapshot());
     }
 
-    @Test void rechecksPrerequisites() throws Exception {
+    @Test
+    void rechecksPrerequisites() throws Exception {
         action("PUT", "X", 422, "PREREQUISITE_NOT_MET");
         action("PUT", "A", 201, "ENROLLED");
         action("PUT", "X", 422, "PREREQUISITE_NOT_MET");
@@ -70,7 +82,8 @@ class WaitlistApiTest {
         assertEquals(new Snapshot(1, Set.of("C"), List.of()), course.snapshot());
     }
 
-    @Test void rejectsMalformedAndUnknownIdsWithoutMutation() throws Exception {
+    @Test
+    void rejectsMalformedAndUnknownIdsWithoutMutation() throws Exception {
         action("PUT", "A", 201, "ENROLLED");
         action("PUT", "B", 201, "WAITLISTED");
         var before = course.snapshot();
@@ -84,7 +97,8 @@ class WaitlistApiTest {
         assertEquals(before, course.snapshot());
     }
 
-    @Test void blocksOverridesAndUnsupportedRoutes() throws Exception {
+    @Test
+    void blocksOverridesAndUnsupportedRoutes() throws Exception {
         var before = course.snapshot();
         check("PUT", PATH + "X?eligible=true", "", 400, "NO_QUERY_OR_BODY_ALLOWED");
         check("PUT", PATH + "A", "{\"eligible\":true}", 400, "NO_QUERY_OR_BODY_ALLOWED");
@@ -94,8 +108,9 @@ class WaitlistApiTest {
         assertEquals(before, course.snapshot());
     }
 
-    @Test void oneSeatUnderConcurrentHttpRequests() {
-        var calls = List.of("A","B","C","D","A","B","C","D").stream()
+    @Test
+    void oneSeatUnderConcurrentHttpRequests() {
+        var calls = List.of("A", "B", "C", "D", "A", "B", "C", "D").stream()
                 .map(id -> CLIENT.sendAsync(request("PUT", PATH + id, ""), HttpResponse.BodyHandlers.ofString()))
                 .toList();
         var replies = calls.stream().map(CompletableFuture::join).toList();
@@ -106,18 +121,20 @@ class WaitlistApiTest {
         assertEquals(3, state.waitlist().size());
         var all = new HashSet<>(state.enrolled());
         all.addAll(state.waitlist());
-        assertEquals(Set.of("A","B","C","D"), all);
+        assertEquals(Set.of("A", "B", "C", "D"), all);
     }
 
-    @Test void rejectsForeignOriginWithoutEnrolling() throws Exception {
-        var req = HttpRequest.newBuilder(request("PUT", PATH + "A", ""), (k,v) -> true)
+    @Test
+    void rejectsForeignOriginWithoutEnrolling() throws Exception {
+        var req = HttpRequest.newBuilder(request("PUT", PATH + "A", ""), (k, v) -> true)
                 .header("Origin", "https://example.org").build();
         var response = CLIENT.send(req, HttpResponse.BodyHandlers.ofString());
         assertEquals(403, response.statusCode());
         assertTrue(course.snapshot().enrolled().isEmpty());
     }
 
-    @Test void limitsPathsAndProtectsResponses() throws Exception {
+    @Test
+    void limitsPathsAndProtectsResponses() throws Exception {
         check("PUT", PATH + "A".repeat(1050), "", 414, "PATH_TOO_LONG");
         assertTrue(course.snapshot().enrolled().isEmpty());
         var response = CLIENT.send(request("GET", "/api/course", ""), HttpResponse.BodyHandlers.ofString());

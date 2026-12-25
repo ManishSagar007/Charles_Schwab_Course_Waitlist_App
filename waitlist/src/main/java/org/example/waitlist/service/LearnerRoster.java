@@ -19,7 +19,7 @@ final class LearnerRoster {
     }
 
     private static boolean validId(String id) {
-        return id != null && !id.isEmpty() && id.equals(id.strip());
+        return id != null && id.matches("[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}");
     }
 
     Outcome validate(String id) {
@@ -32,8 +32,16 @@ final class LearnerRoster {
         return prerequisites.get(id);
     }
 
-    void update(String id, boolean completed) {
-        if (validate(id) != null) throw new IllegalArgumentException("Expected a known learner");
+    Outcome register(String id, boolean completed) {
+        if (!validId(id)) return Outcome.INVALID_LEARNER;
+        return prerequisites.putIfAbsent(id, completed) == null
+                ? Outcome.LEARNER_REGISTERED : Outcome.LEARNER_ALREADY_EXISTS;
+    }
+
+    Outcome update(String id, boolean completed) {
+        Outcome failure = validate(id);
+        if (failure != null) return failure;
         prerequisites.put(id, completed);
+        return Outcome.PREREQUISITE_UPDATED;
     }
 }

@@ -17,9 +17,14 @@ public final class WaitlistApi implements AutoCloseable {
             8, 8, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(64));
 
     public WaitlistApi(CourseWaitlist course, int port) throws IOException {
+        this(course, port, null);
+    }
+
+    public WaitlistApi(CourseWaitlist course, int port, String token) throws IOException {
         Objects.requireNonNull(course);
+        var controller = new CourseController(course, token);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        server.createContext("/", new CourseController(course));
+        server.createContext("/", controller);
         server.setExecutor(workers);
         server.start();
     }

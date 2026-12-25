@@ -1,256 +1,238 @@
----
+# Course Waitlist
 
-## Application Setup and Testing Guide
+This Java 17 Maven application manages one course. Eligible learners take available seats or join a first-in, first-out (FIFO) waitlist. When someone drops, the service checks prerequisites again and promotes the first eligible learner.
 
-### 1. Prerequisites
+**Start with an empty roster.** Register a learner before enrolling them. Only `GET /api/course` is public. POST, PUT, PATCH and DELETE all require the same admin token.
 
-Ensure the following tools are available before starting the application.
+[Start the application](#2-start-the-application) · [Postman setup](#4-postman-setup) · [API walkthrough](#5-api-walkthrough) · [Run tests](#11-running-automated-tests)
 
-| Tool | Version | Purpose |
-|------|---------|---------|
-| Java JDK | 17 or above | Application execution |
-| Apache Maven | 3.9 or above | Build and dependency management |
-| IntelliJ IDEA | Optional | Development and debugging |
-| Postman | Optional | API testing |
+## 1. Prerequisites
 
-Verify the installation using the following commands.
+Use JDK 17 or later and Maven 3.9 or later. IntelliJ IDEA and Postman are optional. Check that Maven uses the expected JDK.
 
-```bash
+```shell
 java -version
 javac -version
 mvn -version
 ```
 
-### 2. How to Start the Application(Make sure you load as maven project)
+The repository contains this README at the top level. The Maven project is in [waitlist](waitlist/pom.xml). Run Maven and Java commands from the directory containing `pom.xml`.
 
-#### Option 1 – Using Maven
+## 2. Start the application
 
-Navigate to the project root directory containing `pom.xml`.
+### Build with Maven
 
-Build the application and execute all automated tests.
+From the repository root, run the following commands. Skip the first line if you are already in the Maven directory.
 
-Navigate to the Waitlist folder
-
-```bash
+```powershell
 cd waitlist
+mvn clean verify
 ```
 
-```bash
-mvn clean verify/ mvn clean install
+This runs the tests and builds `target/course-waitlist.jar`. Use the freshly built JAR so your controller changes take effect. The tests supply their own credentials.
+
+### Create a local admin token in Windows PowerShell
+
+Run these two lines once. They generate a 64-character token, set it in the current shell and copy it to the clipboard without printing it.
+
+```powershell
+$bytes = New-Object byte[] 32; $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:WAITLIST_ADMIN_TOKEN = [BitConverter]::ToString($bytes).Replace('-', ''); $env:WAITLIST_ADMIN_TOKEN | Set-Clipboard
 ```
 
-Once the build is successful, start the application(WaitListApplication.Java).
+Paste the same value into your local Postman variable. Keep the token out of source control, shared collections and screenshots. A valid token contains 32–128 letters, digits, underscores or hyphens. No properties file is required.
 
-```bash
+### Run the executable JAR
+
+Use the same PowerShell window so Java inherits the environment variable.
+
+```powershell
 java -jar target/course-waitlist.jar
 ```
 
-#### Option 2 – Using the Executable JAR
-
-The project includes a pre-built executable JAR.
-
-```bash
-java -jar dist/course-waitlist.jar
-```
-
-#### Option 3 – Using IntelliJ IDEA
-
-1. Open IntelliJ IDEA.
-2. Select File → Open.
-3. Select the project's `pom.xml`.
-4. Import the project as a Maven project.
-5. Configure JDK 17 or above.
-6. Navigate to `WaitlistApplication.java`.
-7. Execute the `main()` method.
-
-#### Expected Startup Output
+When startup succeeds, the console shows the following message.
 
 ```text
 Listening at http://127.0.0.1:8080/api/course
 ```
 
-#### Running on a Different Port
+To run with three seats on port 9090 instead, stop the first process and run this command. Change the Postman base URL to match.
 
-```bash
-java -jar target/course-waitlist.jar 9090
+```powershell
+java "-Dwaitlist.capacity=3" -jar target/course-waitlist.jar 9090
 ```
 
-#### Stopping the Application
+### Run with IntelliJ IDEA
 
-Press `Ctrl + C` in the terminal or use the Stop button in IntelliJ.
+1. Open `waitlist/pom.xml` as a Maven project and select JDK 17 or later.
+2. Open `WaitlistApplication.java` and create an Application run configuration for `org.example.waitlist.WaitlistApplication`.
+3. In **Run → Edit Configurations**, select **WaitlistApplication**. Under **Environment variables**, add the name `WAITLIST_ADMIN_TOKEN` and paste the raw token into **Value**.
+4. Leave **Program arguments** empty for port 8080. The only optional argument is a numeric port.
+5. Choose **Apply → OK** and run the application. Restart it whenever you change the token.
 
-> The application uses in-memory storage. Restarting the application resets all enrollment and waitlist data to its initial state.
+Stop the process with **Ctrl+C** or IntelliJ's **Stop** button. **Restarting deletes all learners, prerequisite records, enrollments and waitlist entries.**
 
----
+## 3. Initial application configuration
 
-## 3. Initial Application Configuration
+| Setting | Default |
+|---|---|
+| Address | `http://127.0.0.1:8080` (local access only) |
+| Capacity | 2 seats, configurable with `-Dwaitlist.capacity` |
+| Storage | In memory, one course per process |
+| Learners, enrollments and waitlist | Empty |
+| Promotion | Automatic, in FIFO order among eligible learners |
 
-The application initializes a single course offering with a predefined capacity and learner roster.
+Learner IDs are case-sensitive and contain 1–64 characters. Use letters A–Z or a–z, digits, underscores or hyphens. A period is also allowed after the first character. IDs such as `A` and `John` are examples that must be registered first.
 
-| Configuration | Value |
-|---------------|-------|
-| Course capacity | 2 |
-| Default port | 8080 |
-| Storage | In-memory |
-| Waitlist policy | FIFO |
-| Promotion | Automatic |
-| Authentication | None — local prototype |
-| Initial enrollment count | 0 |
-| Initial waitlist count | 0 |
+### Request flow
 
-### Preconfigured Learners
+`CourseController` checks the local request and authenticates non-GET requests before routing them. `RosterController` parses registration and prerequisite JSON. `CourseWaitlist` serializes changes to the course so that dropping and promoting happen in one operation. `Result` describes one action. `Snapshot` captures course state for GET. Maven manages dependencies, runs JUnit and packages the executable JAR.
 
-| Learner ID | Prerequisite Completed | Eligibility |
-|------------|------------------------|-------------|
-| A | Yes | Eligible |
-| B | Yes | Eligible |
-| C | Yes | Eligible |
-| D | Yes | Eligible |
-| X | No | Ineligible |
-| Z | Unknown | Invalid roster entry |
+## 4. Postman setup
 
-Learner IDs are case-sensitive.
+| Method | Path | Bearer token | Body |
+|---|---|---|---|
+| GET | `/api/course` | No | None |
+| POST | `/api/learners` | Yes | Learner ID and prerequisite status |
+| PATCH | `/api/learners/{learnerId}/prerequisite` | Yes | Prerequisite status |
+| PUT | `/api/enrollments/{learnerId}` | Yes | None |
+| DELETE | `/api/enrollments/{learnerId}` | Yes | None |
 
-Prerequisite eligibility is maintained internally through a trusted roster. Clients cannot modify their eligibility through public APIs.
+### Run the collection
 
----
+1. Start a fresh application with the default two seats.
+2. Import the updated [Waitlist.postman_collection.json](waitlist/Waitlist.postman_collection.json) in Postman Desktop. The updated collection has 29 requests.
+3. Set `baseUrl` to `http://127.0.0.1:8080`. Set the local value of `adminToken` to the raw value of `WAITLIST_ADMIN_TOKEN`.
+4. Run the collection in order. It supplies its own headers. Requests 9 and 22 deliberately omit the token and should return 401. Leave those requests unchanged.
+5. Restart before repeating the full collection or starting the manual walkthrough.
 
-## 4. API Testing Using Postman
+### Create requests manually
 
-### Base URL
+Choose **Authorization → Bearer Token** and paste only the raw token for each write. Alternatively, set one header manually as shown below. Using both methods can create duplicate headers.
 
-```text
-http://127.0.0.1:8080
+```http
+Authorization: Bearer {{adminToken}}
 ```
 
-### Request Configuration
+For POST and PATCH, choose **Body → raw → JSON** with `Content-Type: application/json`. Send a JSON boolean such as `true`, without quotes. For GET, PUT and DELETE choose **Body → none**. Omit query parameters on all requests.
 
-| Property | Value |
-|----------|-------|
-| Authorization | No Auth |
-| Request Body | None |
-| Query Parameters | None |
-| Response Format | JSON |
+### Troubleshooting
 
-### Importing the Postman Collection
+| Symptom | What to check |
+|---|---|
+| Startup says `Set WAITLIST_ADMIN_TOKEN` | Set the variable in the process that launches Java. An already open IntelliJ instance does not inherit changes made in PowerShell. |
+| `NumberFormatException` during startup | Remove the token from **Program arguments**. Only the port belongs there. |
+| 401 `ADMIN_TOKEN_REQUIRED` | Verify that one Authorization header is sent, with exactly one `Bearer ` prefix and the same token the running server received. |
+| 404 `UNKNOWN_LEARNER` | Register the ID first and match its case. Repeat registration after a restart. |
+| 409 `LEARNER_ALREADY_EXISTS` | Use PATCH to change eligibility for an existing learner. |
+| 415 `JSON_REQUIRED` | Select JSON for the body and check the Content-Type header. |
+| 400 `INVALID_ROSTER_REQUEST` | Check required fields, field names and boolean types. |
+| 413 `BODY_TOO_LARGE` | Keep the POST or PATCH body within 4,096 bytes. |
 
-1. Start the application.
-2. Open Postman Desktop.
-3. Click Import.
-4. Select `Waitlist.postman_collection.json`.
-5. Verify the `baseUrl` collection variable.
-6. Run the collection in the predefined order.
-7. Validate the response status and response body.
+## 5. API walkthrough
 
-The collection contains 14 requests with automated response assertions.
+Use a fresh server with two seats. Each step builds on the previous one. Send the token for every write.
 
-Restart the application before executing the entire collection again.
+### 5.1 Check available seats
 
----
-
-## 5. API Request and Response Examples
-
-### 5.1 Retrieve Course Details
-
-**Method:** GET
-
-```text
-http://127.0.0.1:8080/api/course
+```http
+GET http://127.0.0.1:8080/api/course
 ```
 
-**Expected HTTP Status:** 200 OK
+Expect HTTP 200 and an empty course.
 
 ```json
-{
-  "capacity": 2,
-  "seatsAvailable": 2,
-  "enrolled": [],
-  "waitlist": []
-}
+{"capacity":2,"seatsAvailable":2,"enrolled":[],"waitlist":[]}
 ```
 
-### 5.2 Enroll a Learner
+### 5.2 Register learners
 
-**Method:** PUT
-
-```text
-http://127.0.0.1:8080/api/enrollments/A
+```http
+POST http://127.0.0.1:8080/api/learners
 ```
-
-**Expected HTTP Status:** 201 Created
 
 ```json
-{
-  "outcome": "ENROLLED",
-  "promoted": null,
-  "skipped": []
-}
+{"learnerId":"John","prerequisiteCompleted":true}
 ```
 
-### 5.3 Join the Waitlist
-
-Precondition: Learners A and B are already enrolled.
-
-**Method:** PUT
-
-```text
-http://127.0.0.1:8080/api/enrollments/C
-```
-
-**Expected HTTP Status:** 201 Created
+Expect HTTP 201 with `LEARNER_REGISTERED`. Send three more POST requests to the same URL, each with its own body.
 
 ```json
-{
-  "outcome": "WAITLISTED",
-  "promoted": null,
-  "skipped": []
-}
+{"learnerId":"Manish","prerequisiteCompleted":true}
 ```
-
-### 5.4 Drop an Enrolled Learner
-
-Precondition: Learners A and B are enrolled, and C is waitlisted.
-
-**Method:** DELETE
-
-```text
-http://127.0.0.1:8080/api/enrollments/A
-```
-
-**Expected HTTP Status:** 200 OK
 
 ```json
-{
-  "outcome": "DROPPED",
-  "promoted": "C",
-  "skipped": []
-}
+{"learnerId":"Rahul","prerequisiteCompleted":true}
 ```
-
-### 5.5 Validate the Updated Course State
-
-**Method:** GET
-
-```text
-http://127.0.0.1:8080/api/course
-```
-
-**Expected HTTP Status:** 200 OK
 
 ```json
-{
-  "capacity": 2,
-  "seatsAvailable": 0,
-  "enrolled": ["B", "C"],
-  "waitlist": []
-}
+{"learnerId":"David","prerequisiteCompleted":false}
 ```
+
+Registration records eligibility. A separate PUT requests a seat.
+
+### 5.3 Fill both seats and join the waitlist
+
+Send the following PUT requests in order with empty bodies.
+
+| URL | HTTP | Outcome |
+|---|---|---|
+| `http://127.0.0.1:8080/api/enrollments/John` | 201 | `ENROLLED` |
+| `http://127.0.0.1:8080/api/enrollments/Manish` | 201 | `ENROLLED` |
+| `http://127.0.0.1:8080/api/enrollments/Rahul` | 201 | `WAITLISTED` |
+| `http://127.0.0.1:8080/api/enrollments/David` | 422 | `PREREQUISITE_NOT_MET` |
+
+Rahul's response shows that no promotion occurred.
+
+```json
+{"outcome":"WAITLISTED","promoted":null,"skipped":[]}
+```
+
+### 5.4 Update a prerequisite
+
+```http
+PATCH http://127.0.0.1:8080/api/learners/David/prerequisite
+```
+
+```json
+{"prerequisiteCompleted":true}
+```
+
+Expect HTTP 200 with `PREREQUISITE_UPDATED`. Send the following request again. David now joins the queue behind Rahul with HTTP 201 and `WAITLISTED`.
+
+```http
+PUT http://127.0.0.1:8080/api/enrollments/David
+```
+
+### 5.5 Drop an enrolled learner
+
+```http
+DELETE http://127.0.0.1:8080/api/enrollments/John
+```
+
+Expect HTTP 200. Rahul receives John's seat.
+
+```json
+{"outcome":"DROPPED","promoted":"Rahul","skipped":[]}
+```
+
+### 5.6 Verify the final state
+
+```http
+GET http://127.0.0.1:8080/api/course
+```
+
+```json
+{"capacity":2,"seatsAvailable":0,"enrolled":["Manish","Rahul"],"waitlist":["David"]}
+```
+
+The response sorts enrolled IDs alphabetically and preserves queue order for waitlisted IDs.
 
 ---
 
 ## 6. Functional Test Scenarios
 
-Execute the following scenarios sequentially on a freshly started application.
+Run this manual sequence separately from the Postman collection. Start with the default capacity of two. Use POST as shown in section 5.2 to register A, B, C and D with `prerequisiteCompleted` set to `true` and X with it set to `false`. Leave Z unregistered. Supply the bearer token for every write.
 
 The enrollment endpoint follows the format `/api/enrollments/{learnerId}`.
 
@@ -297,7 +279,7 @@ The enrollment endpoint follows the format `/api/enrollments/{learnerId}`.
 
 ## 7. Negative and Validation Test Scenarios
 
-Each rejected request must preserve the existing enrollment count, course capacity and waitlist order.
+Repeat the registration setup from section 6 after TC-20. Include a valid token for non-GET validation tests so authentication succeeds first. Each rejected request must preserve the existing enrollment count, course capacity and waitlist order.
 
 | Test ID | Scenario | Expected Status | Expected Outcome |
 |---------|----------|-----------------|------------------|
@@ -354,13 +336,13 @@ PUT /api/enrollments/A
 }
 ```
 
-The application rejects client-provided eligibility information to maintain the integrity of prerequisite validation.
+Only POST and PATCH can set prerequisite status. An enrollment PUT cannot override it.
 
 ---
 
 ## 8. Prerequisite and FIFO Promotion Test Scenarios
 
-These scenarios are verified at the service level using JUnit because prerequisite updates are intentionally excluded from public APIs.
+Test these rules through the service or use authenticated PATCH requests to change eligibility before a drop.
 
 | Test ID | Scenario | Expected Behavior |
 |---------|----------|-------------------|
@@ -377,25 +359,26 @@ These scenarios are verified at the service level using JUnit because prerequisi
 
 ### Example Promotion Scenario
 
-Initial state:
+Prepare this initial state.
+
 
 - Capacity: 2
 - Enrolled learners: A, B
 - Waitlisted learners: C, D
 
-The prerequisite status of learner C is revoked internally.
+To revoke C’s prerequisite, send an authenticated PATCH to `/api/learners/C/prerequisite` with `{"prerequisiteCompleted":false}`. The equivalent service call is shown below.
 
 ```java
 course.updatePrerequisite("C", false);
 ```
 
-Learner A drops the course.
+Send an authenticated DELETE to `/api/enrollments/A` to drop A. The service executes the following operation.
 
 ```java
 course.drop("A");
 ```
 
-Expected response:
+The expected response is shown below.
 
 ```json
 {
@@ -405,7 +388,7 @@ Expected response:
 }
 ```
 
-Expected final state:
+The final course state should match this snapshot.
 
 ```json
 {
@@ -436,7 +419,8 @@ Enrollment, dropping, prerequisite updates and waitlist promotion use the same s
 | TC-50 | Concurrent HTTP enrollment requests | Consistent enrollment and waitlist state |
 | TC-51 | Enrollment competing with drop and promotion | Existing eligible waitlisted learners retain priority |
 
-The automated concurrency suite includes:
+The automated concurrency suite covers the following cases.
+
 
 - 50 competing enrollment test runs.
 - 50 competing duplicate-drop test runs.
@@ -456,7 +440,7 @@ FIFO ordering is determined by successful insertion into the waitlist. Simultane
 | TC-54 | Null prerequisite roster | IllegalArgumentException |
 | TC-55 | Invalid learner ID in roster | IllegalArgumentException |
 | TC-56 | Null prerequisite status | IllegalArgumentException |
-| TC-57 | Unknown learner prerequisite update | IllegalArgumentException |
+| TC-57 | Unknown learner prerequisite update | UNKNOWN_LEARNER (HTTP 404) |
 | TC-58 | External modification of input roster | Internal roster remains unchanged |
 | TC-59 | Modification of returned enrollment snapshot | UnsupportedOperationException |
 | TC-60 | Modification of returned waitlist snapshot | UnsupportedOperationException |
@@ -494,6 +478,12 @@ mvn "-Dtest=CourseWaitlistTest" test
 mvn "-Dtest=WaitlistApiTest" test
 ```
 
+### Run roster and application tests
+
+```shell
+mvn "-Dtest=RosterApiTest,WaitlistApplicationTest" test
+```
+
 ### Run a Specific Test Method
 
 ```bash
@@ -518,7 +508,7 @@ mvn -C clean verify
 
 ### Test Report Location
 
-Maven generates test execution reports under:
+Maven writes test execution reports to the following directory.
 
 ```text
 target/surefire-reports/
@@ -557,20 +547,26 @@ The generated reports contain test execution details, failures, errors and execu
 
 ---
 
+### Registration and authentication tests
+
+`WaitlistApplicationTest` checks the empty roster, capacity, invalid IDs, duplicate registration and concurrent registration. `RosterApiTest` covers protected writes, malformed payloads, skipped promotions and the absence of enrollment or promotion changes after unauthorized requests.
+
 ## 13. Test Execution Summary
 
-The following results were recorded during the automated verification of the implementation.
+These results apply to the updated controllers, tests and 29-request collection. The collection was replayed with an HTTP client against the built JAR.
 
 | Test Category | Result |
 |---------------|--------|
 | Maven build | Passed |
 | Service-level JUnit tests | 8/8 passed |
-| API integration JUnit tests | 7/7 passed |
-| Total JUnit tests | 15/15 passed |
+| Waitlist API integration tests | 7/7 passed |
+| Roster API integration tests | 5/5 passed |
+| Application tests | 4/4 passed |
+| Total JUnit tests | 24/24 passed |
 | Test failures | 0 |
 | Test errors | 0 |
 | Skipped tests | 0 |
-| Postman collection requests replayed through HTTP client | 14/14 passed |
+| Postman collection requests replayed through HTTP client | 29/29 passed |
 | Concurrent enrollment iterations | 50/50 passed |
 | Concurrent duplicate-drop iterations | 50/50 passed |
 
@@ -602,7 +598,7 @@ The catalogue also includes additional recommended regression scenarios. A separ
 | Concurrent request handling | TC-45 to TC-51 |
 | Configuration and data integrity | TC-52 to TC-60 |
 | HTTP security validation | TC-61 to TC-67 |
-| AI-assisted development and verification | AI_USE_RECORD.md |
+| AI-assisted development and verification | [AI_USE_RECORD.md](waitlist/AI_USE_RECORD.md) |
 
 ---
 
@@ -629,7 +625,7 @@ The following conditions must remain true after every completed service operatio
 - Application data is maintained in memory and is lost on restart.
 - The implementation supports a single course offering.
 - Prerequisite information is maintained through a trusted in-memory roster.
-- Authentication and authorization are outside the current assessment scope.
+- One shared admin token grants write access for all learners. The application has no individual accounts or per-learner permissions. The public course view exposes enrolled and waitlisted IDs to local clients.
 - Synchronization provides thread safety within a single application instance.
 - Multiple application instances would require shared persistence and transactional coordination.
 - A large number of consecutive ineligible learners could increase promotion processing time.
@@ -642,13 +638,15 @@ These limitations are intentional design trade-offs aligned with the bounded sco
 
 ## 17. Additional Documentation
 
+Earlier design and verification records may describe the original static roster. Use sections 2–5 for the current API and section 13 for the updated test results.
+
 | Document                                   | Purpose |
 |--------------------------------------------|---------|
-| DESIGN.md                                  | Architecture, design patterns, principles and API flows |
+| [DESIGN.md](waitlist/DESIGN.md)                                  | Architecture, design patterns, principles and API flows |
 | [DESIGN_RATIONALE.md](waitlist/DESIGN_RATIONALE.md) | Technology selection, architectural decisions, design patterns, principles, UML diagrams, data structures, complexity analysis and engineering trade-offs |
-| AI_USE_RECORD.md                           | AI prompts, contribution details and verification decisions |
-| VERIFICATION.md                            | Test execution evidence and verification methodology |
-| SECURITY.md                                | Security considerations and dependency review |
-| Waitlist.postman_collection.json           | API requests and automated response assertions |
+| [AI_USE_RECORD.md](waitlist/AI_USE_RECORD.md)                           | AI prompts, contribution details and verification decisions |
+| [VERIFICATION.md](waitlist/VERIFICATION.md)                            | Test execution evidence and verification methodology |
+| [SECURITY.md](waitlist/SECURITY.md)                                | Security considerations and dependency review |
+| [Waitlist.postman_collection.json](waitlist/Waitlist.postman_collection.json)           | API requests and automated response assertions |
 | test-results.txt                           | Recorded Maven test execution results |
 | osv-results.json                           | Dependency vulnerability scan results |

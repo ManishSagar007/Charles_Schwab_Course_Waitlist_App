@@ -21,11 +21,11 @@ final class JsonResponse {
 
     static void sendResult(HttpExchange exchange, Result result) throws IOException {
         int status = switch (result.outcome()) {
-            case ENROLLED, WAITLISTED -> 201;
-            case ALREADY_ENROLLED, ALREADY_WAITLISTED, DROPPED -> 200;
+            case LEARNER_REGISTERED, ENROLLED, WAITLISTED -> 201;
+            case PREREQUISITE_UPDATED, ALREADY_ENROLLED, ALREADY_WAITLISTED, DROPPED -> 200;
             case INVALID_LEARNER -> 400;
             case UNKNOWN_LEARNER -> 404;
-            case NOT_ENROLLED -> 409;
+            case LEARNER_ALREADY_EXISTS, NOT_ENROLLED -> 409;
             case PREREQUISITE_NOT_MET -> 422;
         };
         send(exchange, status, """

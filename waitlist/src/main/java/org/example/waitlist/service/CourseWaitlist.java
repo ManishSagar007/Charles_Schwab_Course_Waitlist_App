@@ -20,6 +20,10 @@ public final class CourseWaitlist {
         this.roster = new LearnerRoster(prerequisites);
     }
 
+    public synchronized Result registerLearner(String id, boolean completed) {
+        return new Result(roster.register(id, completed));
+    }
+
     public synchronized Result enroll(String id) {
         Outcome error = roster.validate(id);
         if (error != null) return new Result(error);
@@ -56,8 +60,8 @@ public final class CourseWaitlist {
     }
 
     /** Trusted roster change. Recheck waiting learners only when considering promotion. */
-    public synchronized void updatePrerequisite(String id, boolean completed) {
-        roster.update(id, completed);
+    public synchronized Result updatePrerequisite(String id, boolean completed) {
+        return new Result(roster.update(id, completed));
     }
 
     public synchronized Snapshot snapshot() {
